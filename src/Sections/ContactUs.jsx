@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const ContactUs = () => {
   const [formData, setFormData] = useState({
@@ -8,6 +8,35 @@ const ContactUs = () => {
     interest: ''
   });
 
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+  // Load EmailJS script
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js';
+    script.onload = () => {
+      window.emailjs.init('YOUR_PUBLIC_KEY'); // Replace with your EmailJS public key
+    };
+    document.head.appendChild(script);
+    
+    return () => {
+      document.head.removeChild(script);
+    };
+  }, []);
+
+  // Load data from localStorage on component mount
+  useEffect(() => {
+    const savedFormData = localStorage.getItem('contactFormData');
+    if (savedFormData) {
+      setFormData(JSON.parse(savedFormData));
+    }
+  }, []);
+
+  // Save data to localStorage whenever formData changes
+  useEffect(() => {
+    localStorage.setItem('contactFormData', JSON.stringify(formData));
+  }, [formData]);
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
@@ -16,9 +45,59 @@ const ContactUs = () => {
     }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     console.log('Form submitted:', formData);
-    // Handle form submission here
+    
+    try {
+      // Send email using EmailJS
+      if (window.emailjs) {
+        const templateParams = {
+          to_email: 'prasannanaik7777@gmail.com',
+          from_name: formData.name,
+          from_email: formData.email,
+          phone: formData.phone,
+          message: formData.interest,
+          timestamp: new Date().toLocaleString()
+        };
+        
+        await window.emailjs.send(
+          'YOUR_SERVICE_ID',    // Replace with your EmailJS service ID
+          'YOUR_TEMPLATE_ID',   // Replace with your EmailJS template ID
+          templateParams
+        );
+      }
+    } catch (error) {
+      console.error('Email sending failed:', error);
+    }
+    
+    // Save submitted data to localStorage (backup)
+    const existingSubmissions = JSON.parse(localStorage.getItem('submittedFormData')) || [];
+    const newSubmission = {
+      ...formData,
+      timestamp: new Date().toISOString(),
+      id: Date.now()
+    };
+    existingSubmissions.push(newSubmission);
+    localStorage.setItem('submittedFormData', JSON.stringify(existingSubmissions));
+    
+    // Show success message
+    setIsSubmitted(true);
+    
+    // Clear form fields
+    setFormData({
+      name: '',
+      phone: '',
+      email: '',
+      interest: ''
+    });
+    
+    // Clear form localStorage after successful submission
+    localStorage.removeItem('contactFormData');
+    
+    // Hide success message after 3 seconds
+    setTimeout(() => {
+      setIsSubmitted(false);
+    }, 3000);
   };
 
   return (
@@ -101,6 +180,12 @@ const ContactUs = () => {
                     rows="4"
                   />
                 </div>
+                
+                {isSubmitted && (
+                  <div className="success-message">
+                    Submitted Successfully...!
+                  </div>
+                )}
                 
                 <button onClick={handleSubmit} className="submit-button">
                   Submit
@@ -431,6 +516,30 @@ const ContactUs = () => {
         .submit-button:active {
           transform: translateY(-2px) scale(1.03);
           transition: all 0.1s ease;
+        }
+
+        .success-message {
+          color: #4a7c59;
+          font-weight: 600;
+          font-size: 0.95rem;
+          text-align: center;
+          margin: 15px 0 10px 0;
+          padding: 12px;
+          background: rgba(168, 211, 95, 0.1);
+          border-radius: 8px;
+          border: 1px solid rgba(168, 211, 95, 0.3);
+          animation: successSlideIn 0.5s ease-out;
+        }
+
+        @keyframes successSlideIn {
+          from {
+            opacity: 0;
+            transform: translateY(-20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
         }
 
         @keyframes fadeIn {
